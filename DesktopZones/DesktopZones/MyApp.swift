@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import ApplicationServices
 
 @main struct MyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
@@ -12,23 +13,37 @@ import AppKit
 }
 
 class AppDelegate: NSObject, NSApplicationDelegate {
-    var inputMonitor: InputMonitor?
+    let inputMonitor: InputMonitor = InputMonitor()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        inputMonitor = InputMonitor()
+        inputMonitor.start()
     }
 }
 
 class InputMonitor {
-    var eventMonitorToken: Any?
+    private var eventMonitorToken: Any?
     var zoneState: ZoneState = .idle {
         didSet(prevZoneState) {
-            print("Changed zone state from \(prevZoneState) to \(zoneState)")
+            if prevZoneState != zoneState {
+                print("Changed zone state from \(prevZoneState) to \(zoneState)")
+            }
         }
     }
     
-    init() {
+    func start() {
+        if eventMonitorToken != nil {
+            return
+        }
+
         self.eventMonitorToken = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .flagsChanged]) { [unowned self] event in
+            
+            // before handling input events, check for perms, if revoked, don't continue
+            // return instead of stop(), so we prevent the menu from needing to call start()
+            if !AXIsProcessTrusted() {
+                zoneState = .idle
+                return
+            }
+            
             switch event.type {
             case .leftMouseDown:
                 updateState(.leftMouseDown)
@@ -44,6 +59,13 @@ class InputMonitor {
                 return
             }
         }
+    }
+    
+    func stop() {
+        if let eventMonitorToken {
+            NSEvent.removeMonitor(eventMonitorToken)
+        }
+        eventMonitorToken = nil
     }
     
     func updateState(_ userInput: UserInput) {
@@ -74,9 +96,7 @@ class InputMonitor {
     }
     
     deinit {
-        if let eventMonitorToken {
-            NSEvent.removeMonitor(eventMonitorToken)
-        }
+        stop()
     }
 }
 
