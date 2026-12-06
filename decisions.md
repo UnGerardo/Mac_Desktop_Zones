@@ -1,0 +1,17 @@
+## How are draggable windows determined?
+They are determined by storing a selected windows position on MouseDown and then checking whether the windows position changes at any point on the event MouseDrag.
+They are NOT determined by trying to figure out if the window element selected is draggable since there is no standard and it can range from a AXToolBar element to juse a Group element.
+If the window moves:
+- Before Shift: The window is already known to be moveable so Shift activates the overlay
+- After Shift: The overlay activates as soon as position change is confirmed by the MouseDrag event
+
+## Why not use a variable to track if a window is draggable and set it to 'false' if it can't be moved?
+On macOS, when in the early stages of moving a window, the windows position itself can lag behind the actual mouse position. So if the mouse moves and the window doesn't (even if the window is correctly selected), it will be incorrectly marked as undraggable.
+
+## Where does the check for "Did the window move?" happen?
+It occurs in the event handler instead of updateState(). It makes more sense for updateState to actually updateState when it is called, which wouldn't be guaranteed if it was handled in the func itself. This also allows testing updateState() by just feeding inputs and not mocking other funcs.
+
+## Current Limitations:
+- Dragging out tabs that create new windows won't activate the overlay, since the tracked window object is the original unmoving window
+- Frozen windows not handled yet through timeouts
+- Functionality does not work for full screen apps (intended)
