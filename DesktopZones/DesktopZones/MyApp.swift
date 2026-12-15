@@ -22,33 +22,52 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
 class InputMonitor {
     private var eventMonitorToken: Any?
-    var zoneState: ZoneState = .idle {
+    private let screenElement = AXUIElementCreateSystemWide()
+    var zoneState: ZoneState = .noAction {
         didSet(prevZoneState) {
-            if prevZoneState != zoneState {
+            if prevZoneState.caseIdentifier != zoneState.caseIdentifier {
                 print("Changed zone state from \(prevZoneState) to \(zoneState)")
             }
         }
     }
     
     func start() {
-        if eventMonitorToken != nil {
-            return
-        }
+        guard eventMonitorToken == nil else { return }
 
-        self.eventMonitorToken = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .flagsChanged]) { [unowned self] event in
-            
-            // before handling input events, check for perms, if revoked, don't continue
-            // return instead of stop(), so we prevent the menu from needing to call start()
-            if !AXIsProcessTrusted() {
-                zoneState = .idle
-                return
-            }
+        self.eventMonitorToken = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .flagsChanged]) { [unowned self] event in
             
             switch event.type {
             case .leftMouseDown:
-                updateState(.leftMouseDown)
+                if !AXIsProcessTrusted() {
+                    zoneState = .noAction
+                    return
+                }
+                
+                let window: AXUIElement? = getWindowAtMouseDown(event.cgEvent?.location)
+                if let window, let initialPosition = getWindowPosition(window){
+                    updateState(.leftMouseDown(window, initialPosition))
+                } else {
+                    print("No window found.")
+                }
             case .leftMouseUp:
                 updateState(.leftMouseUp)
+            case .leftMouseDragged:
+                guard let mousePosition = event.cgEvent?.location else {
+                    print("No mouse location data during drag: \(event)")
+                    return
+                }
+
+                let window = zoneState.window
+                let windowsInitialPosition = zoneState.windowsInitialPosition
+                var windowMoved = false
+                
+                if let window, let windowsInitialPosition {
+                    if let windowsCurrentPosition = getWindowPosition(window), windowsCurrentPosition != windowsInitialPosition {
+                        windowMoved = true
+                    }
+                }
+                
+                updateState(.mouseDrag(mousePosition, windowMoved))
             case .flagsChanged:
                 if event.modifierFlags.contains(.shift) {
                     updateState(.shiftActive)
@@ -68,29 +87,149 @@ class InputMonitor {
         eventMonitorToken = nil
     }
     
+    func getWindowAtMouseDown(_ mousePosition: CGPoint?) -> AXUIElement? {
+        guard let mousePosition else {
+            print("CGEvent at mouse down was nil")
+            return nil
+        }
+        
+        var clickedElement: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(screenElement, Float(mousePosition.x), Float(mousePosition.y), &clickedElement) == .success, let element = clickedElement else {
+            // no window clicked
+            print("Failed to get element at mouse")
+            return nil
+        }
+        
+        // check if kAXWindowRole itself was clicked, if so, return it
+        var elemRole: AnyObject?
+        if AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &elemRole) == .success, let role = elemRole as? String, role == kAXWindowRole {
+            return element
+        }
+        
+        // get parent window
+        var windowAttribute: AnyObject?
+        guard AXUIElementCopyAttributeValue(element, kAXWindowAttribute as CFString, &windowAttribute) == .success else {
+            print("Failed to copy window attribute value")
+            return nil
+        }
+        
+        guard windowAttribute != nil else {
+            // no window clicked
+            print("Window attribute copy succeeded but window was nil")
+            return nil
+        }
+        
+        let windowAttributeTypeId = CFGetTypeID(windowAttribute)
+        if windowAttributeTypeId == AXUIElementGetTypeID() {
+            let window = windowAttribute as! AXUIElement
+            return window
+        }
+        
+        print("Copied window attribute was not of type AXUIElement. TypeID: \(windowAttributeTypeId)")
+        return nil
+    }
+    
+    func getWindowPosition(_ window: AXUIElement) -> CGPoint? {
+        var positionAttribute: AnyObject?
+        guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &positionAttribute) == .success else {
+            print("Failed to copy position attribute value")
+            return nil
+        }
+        
+        guard positionAttribute != nil else {
+            print("Window position attribute copy succeeded but was nil")
+            return nil
+        }
+        
+        let positionAttributeTypeId = CFGetTypeID(positionAttribute)
+        guard positionAttributeTypeId == AXValueGetTypeID() else {
+            print("Copied window position attribute was not of type AXValue. Type: \(positionAttributeTypeId)")
+            return nil
+        }
+        let axValue = positionAttribute as! AXValue
+        
+        var point = CGPoint.zero
+        let success = AXValueGetValue(axValue, .cgPoint, &point)
+        
+        if success {
+            return point
+        }
+        
+        print("Did not succeed in getting window position value")
+        return nil
+    }
+    
     func updateState(_ userInput: UserInput) {
         switch (zoneState, userInput) {
-        case (.idle, .leftMouseDown):
-            zoneState = .ready
-        case (.idle, .shiftActive):
-            zoneState = .prevented
-        case (.idle, _):
+        // cases from .noAction
+        case (.noAction, .leftMouseDown(let window, let initialPosition)):
+            zoneState = .windowSelected(window, initialPosition)
+        case (.noAction, .shiftActive):
+            zoneState = .readyForWindow
+        case (.noAction, _):
             break
-        case (.ready, .shiftActive):
-            zoneState = .active
-        case (.ready, .leftMouseUp):
-            zoneState = .idle
-        case (.ready, _):
+
+        // cases from .windowSelected
+        case (.windowSelected, .leftMouseUp):
+            zoneState = .noAction
+        case (.windowSelected(let window, let initialPosition), .shiftActive):
+            zoneState = .monitoringWindow(window, initialPosition)
+        case (.windowSelected(let window, _), .mouseDrag(let mousePosition, let windowMoved)):
+            if windowMoved {
+                zoneState = .windowDraggable(window, mousePosition)
+            }
+        case (.windowSelected, _):
             break
-        case (.active, .shiftInactive):
-            zoneState = .ready
-        case (.active, .leftMouseUp):
-            zoneState = .prevented
-        case (.active, _):
+
+        // cases from .readyForWindow
+        case (.readyForWindow, .leftMouseDown(let window, let initialPosition)):
+            zoneState = .monitoringWindow(window, initialPosition)
+        case (.readyForWindow, .shiftInactive):
+            zoneState = .noAction
+        case (.readyForWindow, _):
             break
-        case (.prevented, .shiftInactive):
-            zoneState = .idle
-        case (.prevented, _):
+
+        // cases from .monitoringWindow
+        case (.monitoringWindow(let window, _), .mouseDrag(let mousePosition, let windowMoved)):
+            if windowMoved {
+                print("Show overlay")
+                zoneState = .overlayActive(window, mousePosition)
+            }
+        case (.monitoringWindow, .leftMouseUp):
+            zoneState = .readyForWindow
+        case (.monitoringWindow(let window, let initialPosition), .shiftInactive):
+            zoneState = .windowSelected(window, initialPosition)
+        case (.monitoringWindow, _):
+            break
+
+        // cases from .windowDraggable
+        case (.windowDraggable, .leftMouseUp):
+            zoneState = .noAction
+        case (.windowDraggable(let window, let mousePosition), .shiftActive):
+            // TODO: toggle zone overlay and use mousePosition to set the highlighted zone
+            print("Show overlay and set highlighted zone")
+            zoneState = .overlayActive(window, mousePosition)
+        // update mousePosition so that when shift is hit, the most recent mousePosition is used to determine the zone to highlight
+        case (.windowDraggable(let window, _), .mouseDrag(let mousePosition, _)):
+            zoneState = .windowDraggable(window, mousePosition)
+        case (.windowDraggable, _):
+            break
+
+        // cases from .overlayActive
+        case (.overlayActive(let window, _), .leftMouseUp):
+            // TODO: snap window to zone
+            // TODO: could use mouse position from mouse up, but I'm thinking about going with snapping the window to the highlighted zone which itself is updated in the case (.overlayActive, .mouseDrag)
+            // TODO: Hide overlay
+            print("Hide overlay")
+            print("Snap to zone")
+            zoneState = .readyForWindow
+        case (.overlayActive(let window, let mousePosition), .shiftInactive):
+            print("Hide overlay")
+            zoneState = .windowDraggable(window, mousePosition)
+        case (.overlayActive(let window, _), .mouseDrag(let mousePosition, _)):
+            // TODO: Use mouse position to update highlighted zone
+            zoneState = .overlayActive(window, mousePosition)
+        case (.overlayActive, _):
             break
         }
     }
@@ -101,9 +240,47 @@ class InputMonitor {
 }
 
 enum ZoneState {
-    case idle, ready, active, prevented
+    case noAction
+    case windowSelected(_ window: AXUIElement, _ initialPosition: CGPoint)
+    case readyForWindow
+    case monitoringWindow(_ window: AXUIElement, _ initialPosition: CGPoint)
+    case windowDraggable(_ window: AXUIElement, _ mousePosition: CGPoint)
+    case overlayActive(_ window: AXUIElement, _ mousePosition: CGPoint)
+    
+    var caseIdentifier: String {
+        switch self {
+        case .noAction: return "noAction"
+        case .windowSelected: return "windowSelected"
+        case .readyForWindow: return "readyForWindow"
+        case .monitoringWindow: return "monitoringWindow"
+        case .windowDraggable: return "windowDraggable"
+        case .overlayActive: return "overlayActive"
+        }
+    }
+    
+    var window: AXUIElement? {
+        switch self {
+        case .windowSelected(let window, _), .monitoringWindow(let window, _), .windowDraggable(let window, _), .overlayActive(let window, _):
+            return window
+        case .noAction, .readyForWindow:
+            return nil
+        }
+    }
+    
+    var windowsInitialPosition: CGPoint? {
+        switch self {
+        case .windowSelected(_, let initialPosition), .monitoringWindow(_, let initialPosition):
+            return initialPosition
+        case .noAction, .readyForWindow, .windowDraggable, .overlayActive:
+            return nil
+        }
+    }
 }
 
 enum UserInput {
-    case leftMouseDown, leftMouseUp, shiftActive, shiftInactive
+    case leftMouseDown(_ window: AXUIElement, _ initialPosition: CGPoint)
+    case leftMouseUp
+    case mouseDrag(_ mousePosition: CGPoint, _ windowMoved: Bool)
+    case shiftActive
+    case shiftInactive
 }

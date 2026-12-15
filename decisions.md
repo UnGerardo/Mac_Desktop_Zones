@@ -1,3 +1,7 @@
+## Where are accessibility permissions checked?
+In the menu itself, so it can determine whether to render a button requesting the permissions or not.
+And in the detection of a mouse down event. Originally, the check would fire for any event, but with the drag event added, it would fire multiple times a second. Mouse down is the best place to put it since that prevents the state from going any further from .noAction or .readyForWindow. Which means it will never run code which accesses any window information. When shift is pressed (at .noAction), only the state changes.
+
 ## How are draggable windows determined?
 They are determined by storing a selected windows position on MouseDown and then checking whether the windows position changes at any point on the event MouseDrag.
 They are NOT determined by trying to figure out if the window element selected is draggable since there is no standard and it can range from a AXToolBar element to juse a Group element.
