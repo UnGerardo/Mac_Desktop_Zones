@@ -31,6 +31,16 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
     }
     
     func didMoveMouse(_ point: CGPoint) {
-        self.zoneState?.updateActiveZone(point)
+        self.zoneState?.updateActiveZone(convertCGCoordToPanelCoord(point))
+    }
+    
+    func convertCGCoordToPanelCoord(_ point: CGPoint) -> CGPoint {
+        let screenFrameHeight = NSScreen.screens[0].frame.maxY
+        let dockOffset = NSScreen.screens[0].visibleFrame.origin.y
+        
+        // use screenFrameHeight since it already takes into account menuOffset
+        // need to offset dock since the method used in ZoneState uses 'frame'
+        let updatedY = screenFrameHeight - point.y - dockOffset
+        return CGPoint(x: point.x, y: updatedY)
     }
 }

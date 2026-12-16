@@ -12,16 +12,17 @@ class ZoneState {
     var activeZoneId: UUID?
     
     init() {
-        let screenWidth = Int(NSScreen.screens[0].visibleFrame.width)
-        let screenWidthFourth = screenWidth / 4
-        let screenHeight = Int(NSScreen.screens[0].visibleFrame.height)
+        let screenWidth = NSScreen.screens[0].visibleFrame.width
+        let screenWidthFourth: CGFloat = screenWidth / 4.0
+        let screenHeight = NSScreen.screens[0].visibleFrame.height
         
-        var currentStartingLeft = 0
+        var currentStartingLeft: CGFloat = 0
         for _ in 1...4 {
             let newZone = Zone(
                 frame: CGRect(x: currentStartingLeft, y: 0, width: screenWidthFourth, height: screenHeight)
             )
             zones.append(newZone)
+            print(newZone)
             currentStartingLeft += screenWidthFourth
         }
     }

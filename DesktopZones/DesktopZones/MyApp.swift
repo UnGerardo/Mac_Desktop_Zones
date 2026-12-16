@@ -205,6 +205,7 @@ class InputMonitor {
         // cases from .monitoringWindow
         case (.monitoringWindow(let window, _), .mouseDrag(let mousePosition, let windowMoved)):
             if windowMoved {
+                delegate?.didMoveMouse(mousePosition)
                 appState = .overlayActive(window, mousePosition)
             }
         case (.monitoringWindow, .leftMouseUp):
