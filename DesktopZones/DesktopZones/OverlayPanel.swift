@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-class OverlayPanel: NSPanel, OverlayDelegate {
+class OverlayPanel: NSPanel, InputMonitorDelegate {
     init() {
         super.init(
             contentRect: .zero,
@@ -23,11 +23,11 @@ class OverlayPanel: NSPanel, OverlayDelegate {
         self.contentView = hostingView
     }
     
-    func showOverlay() {
+    func didActivateOverlay() {
         self.orderFrontRegardless()
     }
     
-    func hideOverlay() {
+    func didDeactivateOverlay() {
         self.orderOut(nil)
     }
 }

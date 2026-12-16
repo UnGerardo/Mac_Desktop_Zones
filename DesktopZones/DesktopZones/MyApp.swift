@@ -17,25 +17,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let overlay: OverlayPanel = OverlayPanel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        inputMonitor.delegate = overlay
         inputMonitor.start()
-        inputMonitor.overlayDelegate = overlay
     }
 }
 
 class InputMonitor {
     private var eventMonitorToken: Any?
     private let screenElement = AXUIElementCreateSystemWide()
-    weak var overlayDelegate: OverlayDelegate?
+    weak var delegate: InputMonitorDelegate?
     var zoneState: ZoneState = .noAction {
         didSet(prevZoneState) {
             if prevZoneState.caseIdentifier != zoneState.caseIdentifier {
                 print("Changed zone state from \(prevZoneState) to \(zoneState)")
-            }
-            
-            if zoneState.caseIdentifier == "overlayActive" {
-                overlayDelegate?.showOverlay()
-            } else {
-                overlayDelegate?.hideOverlay()
+                if zoneState.overlayShown {
+                    delegate?.didActivateOverlay()
+                }
+                if prevZoneState.overlayShown {
+                    delegate?.didDeactivateOverlay()
+                }
             }
         }
     }
@@ -261,6 +261,15 @@ enum ZoneState {
         case .monitoringWindow: return "monitoringWindow"
         case .windowDraggable: return "windowDraggable"
         case .overlayActive: return "overlayActive"
+        }
+    }
+    
+    var overlayShown: Bool {
+        switch self {
+        case .overlayActive:
+            return true
+        case .noAction, .windowSelected, .readyForWindow, .monitoringWindow, .windowDraggable:
+            return false
         }
     }
     
