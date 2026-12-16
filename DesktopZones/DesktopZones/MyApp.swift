@@ -22,6 +22,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         inputMonitor.start()
         
         overlay.contentView = NSHostingView(rootView: ZoneOverlayView(zoneState: zoneState))
+        overlay.zoneState = zoneState
     }
 }
 
@@ -217,11 +218,9 @@ class InputMonitor {
         case (.windowDraggable, .leftMouseUp):
             appState = .noAction
         case (.windowDraggable(let window, let mousePosition), .shiftActive):
-            // TODO: use mousePosition to set the highlighted zone
-            print("Set highlighted zone")
             appState = .overlayActive(window, mousePosition)
-        // update mousePosition so that when shift is hit, the most recent mousePosition is used to determine the zone to highlight
         case (.windowDraggable(let window, _), .mouseDrag(let mousePosition, _)):
+            delegate?.didMoveMouse(mousePosition)
             appState = .windowDraggable(window, mousePosition)
         case (.windowDraggable, _):
             break
@@ -230,13 +229,12 @@ class InputMonitor {
         case (.overlayActive(let window, _), .leftMouseUp):
             // TODO: snap window to zone
             // TODO: could use mouse position from mouse up, but I'm thinking about going with snapping the window to the highlighted zone which itself is updated in the case (.overlayActive, .mouseDrag)
-            // TODO: Hide overlay
             print("Snap to zone")
             appState = .readyForWindow
         case (.overlayActive(let window, let mousePosition), .shiftInactive):
             appState = .windowDraggable(window, mousePosition)
         case (.overlayActive(let window, _), .mouseDrag(let mousePosition, _)):
-            // TODO: Use mouse position to update highlighted zone
+            delegate?.didMoveMouse(mousePosition)
             appState = .overlayActive(window, mousePosition)
         case (.overlayActive, _):
             break

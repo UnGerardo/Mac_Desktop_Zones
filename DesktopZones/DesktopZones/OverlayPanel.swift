@@ -2,6 +2,8 @@ import AppKit
 import SwiftUI
 
 class OverlayPanel: NSPanel, InputMonitorDelegate {
+    weak var zoneState: ZoneState?
+    
     init() {
         super.init(
             contentRect: .zero,
@@ -26,5 +28,9 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
     
     func didDeactivateOverlay() {
         self.orderOut(nil)
+    }
+    
+    func didMoveMouse(_ point: CGPoint) {
+        self.zoneState?.updateActiveZone(point)
     }
 }

@@ -11,7 +11,7 @@ struct ZoneOverlayView: View {
                 let isActive = zoneState.activeZoneId == zone.id
                 
                 Rectangle()
-                    .fill(isActive ? Color.red.opacity(0.4) : Color.red.opacity(0.2))
+                    .fill(isActive ? Color.red.opacity(0.45) : Color.red.opacity(0.2))
                     .strokeBorder(Color.red, lineWidth: 4)
                     .position(x: zone.frame.midX, y: zone.frame.midY)
                     .frame(width: zone.frame.width, height: zone.frame.height)
