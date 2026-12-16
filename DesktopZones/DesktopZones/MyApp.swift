@@ -13,12 +13,15 @@ import ApplicationServices
 }
 
 class AppDelegate: NSObject, NSApplicationDelegate {
+    let zoneState: ZoneState = ZoneState()
     let inputMonitor: InputMonitor = InputMonitor()
     let overlay: OverlayPanel = OverlayPanel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         inputMonitor.delegate = overlay
         inputMonitor.start()
+        
+        overlay.contentView = NSHostingView(rootView: ZoneOverlayView(zoneState: zoneState))
     }
 }
 
@@ -26,14 +29,14 @@ class InputMonitor {
     private var eventMonitorToken: Any?
     private let screenElement = AXUIElementCreateSystemWide()
     weak var delegate: InputMonitorDelegate?
-    var zoneState: ZoneState = .noAction {
-        didSet(prevZoneState) {
-            if prevZoneState.caseIdentifier != zoneState.caseIdentifier {
-                print("Changed zone state from \(prevZoneState) to \(zoneState)")
-                if zoneState.overlayShown {
+    var appState: AppState = .noAction {
+        didSet(prevAppState) {
+            if prevAppState.caseIdentifier != appState.caseIdentifier {
+                print("Changed zone state from \(prevAppState) to \(appState)")
+                if appState.overlayShown {
                     delegate?.didActivateOverlay()
                 }
-                if prevZoneState.overlayShown {
+                if prevAppState.overlayShown {
                     delegate?.didDeactivateOverlay()
                 }
             }
@@ -48,7 +51,7 @@ class InputMonitor {
             switch event.type {
             case .leftMouseDown:
                 if !AXIsProcessTrusted() {
-                    zoneState = .noAction
+                    appState = .noAction
                     return
                 }
                 
@@ -66,8 +69,8 @@ class InputMonitor {
                     return
                 }
 
-                let window = zoneState.window
-                let windowsInitialPosition = zoneState.windowsInitialPosition
+                let window = appState.window
+                let windowsInitialPosition = appState.windowsInitialPosition
                 var windowMoved = false
                 
                 if let window, let windowsInitialPosition {
@@ -169,57 +172,57 @@ class InputMonitor {
     }
     
     func updateState(_ userInput: UserInput) {
-        switch (zoneState, userInput) {
+        switch (appState, userInput) {
         // cases from .noAction
         case (.noAction, .leftMouseDown(let window, let initialPosition)):
-            zoneState = .windowSelected(window, initialPosition)
+            appState = .windowSelected(window, initialPosition)
         case (.noAction, .shiftActive):
-            zoneState = .readyForWindow
+            appState = .readyForWindow
         case (.noAction, _):
             break
 
         // cases from .windowSelected
         case (.windowSelected, .leftMouseUp):
-            zoneState = .noAction
+            appState = .noAction
         case (.windowSelected(let window, let initialPosition), .shiftActive):
-            zoneState = .monitoringWindow(window, initialPosition)
+            appState = .monitoringWindow(window, initialPosition)
         case (.windowSelected(let window, _), .mouseDrag(let mousePosition, let windowMoved)):
             if windowMoved {
-                zoneState = .windowDraggable(window, mousePosition)
+                appState = .windowDraggable(window, mousePosition)
             }
         case (.windowSelected, _):
             break
 
         // cases from .readyForWindow
         case (.readyForWindow, .leftMouseDown(let window, let initialPosition)):
-            zoneState = .monitoringWindow(window, initialPosition)
+            appState = .monitoringWindow(window, initialPosition)
         case (.readyForWindow, .shiftInactive):
-            zoneState = .noAction
+            appState = .noAction
         case (.readyForWindow, _):
             break
 
         // cases from .monitoringWindow
         case (.monitoringWindow(let window, _), .mouseDrag(let mousePosition, let windowMoved)):
             if windowMoved {
-                zoneState = .overlayActive(window, mousePosition)
+                appState = .overlayActive(window, mousePosition)
             }
         case (.monitoringWindow, .leftMouseUp):
-            zoneState = .readyForWindow
+            appState = .readyForWindow
         case (.monitoringWindow(let window, let initialPosition), .shiftInactive):
-            zoneState = .windowSelected(window, initialPosition)
+            appState = .windowSelected(window, initialPosition)
         case (.monitoringWindow, _):
             break
 
         // cases from .windowDraggable
         case (.windowDraggable, .leftMouseUp):
-            zoneState = .noAction
+            appState = .noAction
         case (.windowDraggable(let window, let mousePosition), .shiftActive):
             // TODO: use mousePosition to set the highlighted zone
             print("Set highlighted zone")
-            zoneState = .overlayActive(window, mousePosition)
+            appState = .overlayActive(window, mousePosition)
         // update mousePosition so that when shift is hit, the most recent mousePosition is used to determine the zone to highlight
         case (.windowDraggable(let window, _), .mouseDrag(let mousePosition, _)):
-            zoneState = .windowDraggable(window, mousePosition)
+            appState = .windowDraggable(window, mousePosition)
         case (.windowDraggable, _):
             break
 
@@ -229,12 +232,12 @@ class InputMonitor {
             // TODO: could use mouse position from mouse up, but I'm thinking about going with snapping the window to the highlighted zone which itself is updated in the case (.overlayActive, .mouseDrag)
             // TODO: Hide overlay
             print("Snap to zone")
-            zoneState = .readyForWindow
+            appState = .readyForWindow
         case (.overlayActive(let window, let mousePosition), .shiftInactive):
-            zoneState = .windowDraggable(window, mousePosition)
+            appState = .windowDraggable(window, mousePosition)
         case (.overlayActive(let window, _), .mouseDrag(let mousePosition, _)):
             // TODO: Use mouse position to update highlighted zone
-            zoneState = .overlayActive(window, mousePosition)
+            appState = .overlayActive(window, mousePosition)
         case (.overlayActive, _):
             break
         }
@@ -245,7 +248,7 @@ class InputMonitor {
     }
 }
 
-enum ZoneState {
+enum AppState {
     case noAction
     case windowSelected(_ window: AXUIElement, _ initialPosition: CGPoint)
     case readyForWindow

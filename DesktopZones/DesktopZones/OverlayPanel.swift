@@ -18,9 +18,6 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
         // TODO: think about how it will work on multiple monitors
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         self.setFrame(NSScreen.screens[0].visibleFrame, display: true)
-        
-        let hostingView = NSHostingView(rootView: ZoneOverlayView())
-        self.contentView = hostingView
     }
     
     func didActivateOverlay() {
