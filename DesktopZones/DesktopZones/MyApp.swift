@@ -14,9 +14,11 @@ import ApplicationServices
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     let inputMonitor: InputMonitor = InputMonitor()
+    let overlay: OverlayPanel = OverlayPanel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         inputMonitor.start()
+        overlay.show()
     }
 }
 
