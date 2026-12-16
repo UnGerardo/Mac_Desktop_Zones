@@ -18,17 +18,24 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         inputMonitor.start()
-        overlay.show()
+        inputMonitor.overlayDelegate = overlay
     }
 }
 
 class InputMonitor {
     private var eventMonitorToken: Any?
     private let screenElement = AXUIElementCreateSystemWide()
+    weak var overlayDelegate: OverlayDelegate?
     var zoneState: ZoneState = .noAction {
         didSet(prevZoneState) {
             if prevZoneState.caseIdentifier != zoneState.caseIdentifier {
                 print("Changed zone state from \(prevZoneState) to \(zoneState)")
+            }
+            
+            if zoneState.caseIdentifier == "overlayActive" {
+                overlayDelegate?.showOverlay()
+            } else {
+                overlayDelegate?.hideOverlay()
             }
         }
     }
@@ -194,7 +201,6 @@ class InputMonitor {
         // cases from .monitoringWindow
         case (.monitoringWindow(let window, _), .mouseDrag(let mousePosition, let windowMoved)):
             if windowMoved {
-                print("Show overlay")
                 zoneState = .overlayActive(window, mousePosition)
             }
         case (.monitoringWindow, .leftMouseUp):
@@ -208,8 +214,8 @@ class InputMonitor {
         case (.windowDraggable, .leftMouseUp):
             zoneState = .noAction
         case (.windowDraggable(let window, let mousePosition), .shiftActive):
-            // TODO: toggle zone overlay and use mousePosition to set the highlighted zone
-            print("Show overlay and set highlighted zone")
+            // TODO: use mousePosition to set the highlighted zone
+            print("Set highlighted zone")
             zoneState = .overlayActive(window, mousePosition)
         // update mousePosition so that when shift is hit, the most recent mousePosition is used to determine the zone to highlight
         case (.windowDraggable(let window, _), .mouseDrag(let mousePosition, _)):
@@ -222,11 +228,9 @@ class InputMonitor {
             // TODO: snap window to zone
             // TODO: could use mouse position from mouse up, but I'm thinking about going with snapping the window to the highlighted zone which itself is updated in the case (.overlayActive, .mouseDrag)
             // TODO: Hide overlay
-            print("Hide overlay")
             print("Snap to zone")
             zoneState = .readyForWindow
         case (.overlayActive(let window, let mousePosition), .shiftInactive):
-            print("Hide overlay")
             zoneState = .windowDraggable(window, mousePosition)
         case (.overlayActive(let window, _), .mouseDrag(let mousePosition, _)):
             // TODO: Use mouse position to update highlighted zone

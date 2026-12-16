@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-class OverlayPanel: NSPanel {
+class OverlayPanel: NSPanel, OverlayDelegate {
     init() {
         super.init(
             contentRect: .zero,
@@ -17,20 +17,17 @@ class OverlayPanel: NSPanel {
         self.level = .floating
         // TODO: think about how it will work on multiple monitors
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        
-        if let screenFrame = NSScreen.main?.visibleFrame {
-            self.setFrame(screenFrame, display: true)
-        }
+        self.setFrame(NSScreen.screens[0].visibleFrame, display: true)
         
         let hostingView = NSHostingView(rootView: ZoneOverlayView())
         self.contentView = hostingView
     }
     
-    func show() {
+    func showOverlay() {
         self.orderFrontRegardless()
     }
     
-    func hide() {
+    func hideOverlay() {
         self.orderOut(nil)
     }
 }
