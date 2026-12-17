@@ -7,7 +7,7 @@ struct Zone: Identifiable {
 }
 
 @Observable
-class ZoneState {
+class ZoneModel {
     var zones: [Zone] = []
     var activeZoneId: UUID?
     
@@ -22,14 +22,19 @@ class ZoneState {
                 frame: CGRect(x: currentStartingLeft, y: 0, width: screenWidthFourth, height: screenHeight)
             )
             zones.append(newZone)
-            print(newZone)
             currentStartingLeft += screenWidthFourth
         }
     }
     
     func updateActiveZone(_ point: CGPoint) {
-        activeZoneId = zones.first { zone in
+        let containingZoneId = zones.first { zone in
             zone.frame.contains(point)
         }?.id
+        
+        if containingZoneId == activeZoneId {
+            return
+        }
+        
+        activeZoneId = containingZoneId
     }
 }

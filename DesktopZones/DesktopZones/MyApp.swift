@@ -13,16 +13,23 @@ import ApplicationServices
 }
 
 class AppDelegate: NSObject, NSApplicationDelegate {
-    let zoneState: ZoneState = ZoneState()
-    let inputMonitor: InputMonitor = InputMonitor()
-    let overlay: OverlayPanel = OverlayPanel()
+    let zoneModel: ZoneModel
+    let overlay: OverlayPanel
+    let inputMonitor: InputMonitor
+    
+    override init() {
+        let zoneModel = ZoneModel()
+        let overlay = OverlayPanel(zoneModel)
+        let inputMonitor = InputMonitor()
+        
+        self.zoneModel = zoneModel
+        self.overlay = overlay
+        self.inputMonitor = inputMonitor
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         inputMonitor.delegate = overlay
         inputMonitor.start()
-        
-        overlay.contentView = NSHostingView(rootView: ZoneOverlayView(zoneState: zoneState))
-        overlay.zoneState = zoneState
     }
 }
 
@@ -33,7 +40,7 @@ class InputMonitor {
     var appState: AppState = .noAction {
         didSet(prevAppState) {
             if prevAppState.caseIdentifier != appState.caseIdentifier {
-                print("Changed zone state from \(prevAppState) to \(appState)")
+                print("Changed app state from \(prevAppState) to \(appState)")
                 if appState.overlayShown {
                     delegate?.didActivateOverlay()
                 }

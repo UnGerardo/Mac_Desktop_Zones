@@ -2,9 +2,11 @@ import AppKit
 import SwiftUI
 
 class OverlayPanel: NSPanel, InputMonitorDelegate {
-    weak var zoneState: ZoneState?
+    let zoneModel: ZoneModel
     
-    init() {
+    init(_ zoneModel: ZoneModel) {
+        self.zoneModel = zoneModel
+        
         super.init(
             contentRect: .zero,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -20,6 +22,8 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
         // TODO: think about how it will work on multiple monitors
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         self.setFrame(NSScreen.screens[0].visibleFrame, display: true)
+        
+        self.contentView = NSHostingView(rootView: ZoneOverlayView(zoneModel: zoneModel))
     }
     
     func didActivateOverlay() {
@@ -31,16 +35,19 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
     }
     
     func didMoveMouse(_ point: CGPoint) {
-        self.zoneState?.updateActiveZone(convertCGCoordToPanelCoord(point))
+        self.zoneModel.updateActiveZone(applyMousePositionViewOffsets(point))
     }
     
-    func convertCGCoordToPanelCoord(_ point: CGPoint) -> CGPoint {
-        let screenFrameHeight = NSScreen.screens[0].frame.maxY
-        let dockOffset = NSScreen.screens[0].visibleFrame.origin.y
+    func applyMousePositionViewOffsets(_ point: CGPoint) -> CGPoint {
+        let visibleFrameYOffset = NSScreen.screens[0].visibleFrame.origin.y
+        let visibleFrameHeight = NSScreen.screens[0].visibleFrame.height
+        let frameHeight = NSScreen.screens[0].frame.height
         
-        // use screenFrameHeight since it already takes into account menuOffset
-        // need to offset dock since the method used in ZoneState uses 'frame'
-        let updatedY = screenFrameHeight - point.y - dockOffset
-        return CGPoint(x: point.x, y: updatedY)
+        let menuOffset = frameHeight - (visibleFrameYOffset + visibleFrameHeight)
+        let visibleFrameXOffset = NSScreen.screens[0].visibleFrame.origin.x
+        
+        let updatedX = point.x - visibleFrameXOffset
+        let updatedY = point.y - menuOffset
+        return CGPoint(x: updatedX, y: updatedY)
     }
 }

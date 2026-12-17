@@ -1,4 +1,4 @@
-import SwiftUI
+import CoreGraphics
 
 protocol InputMonitorDelegate: AnyObject {
     func didActivateOverlay()
