@@ -20,7 +20,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     override init() {
         let visibleFrame = NSScreen.screens[0].visibleFrame
         
-        let zoneModel = ZoneModel(visibleFrame.width, visibleFrame.height)
+        let zoneModel = ZoneModel(visibleFrame.size)
         let overlay = OverlayPanel(zoneModel, visibleFrame)
         let inputMonitor = InputMonitor()
         

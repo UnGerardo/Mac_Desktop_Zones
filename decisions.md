@@ -1,3 +1,5 @@
+## Who snaps the selected window?
+InputMonitor asks OverlayPanel for the information of the highlighted zone and uses that info to set the windows new size and position. This keeps all the accessibility code in one place and keeps OverlayPanel to its single task of drawing, as opposed to if OverlayPanel took in the window and set it. Another class could be built to handle all window actions, but it is overkill right now.
 ## Where are accessibility permissions checked?
 In the menu itself, so it can determine whether to render a button requesting the permissions or not.
 And in the detection of a mouse down event. Originally, the check would fire for any event, but with the drag event added, it would fire multiple times a second. Mouse down is the best place to put it since that prevents the state from going any further from .noAction or .readyForWindow. Which means it will never run code which accesses any window information. When shift is pressed (at .noAction), only the state changes.

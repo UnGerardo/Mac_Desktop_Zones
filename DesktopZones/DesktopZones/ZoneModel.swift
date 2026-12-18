@@ -1,5 +1,6 @@
-import SwiftUI
+import Foundation
 import Observation
+import CoreGraphics
 
 struct Zone: Identifiable {
     let id = UUID()
@@ -11,8 +12,8 @@ class ZoneModel {
     var zones: [Zone] = []
     var activeZoneId: UUID?
     
-    init(_ frameWidth: CGFloat, _ frameHeight: CGFloat) {
-        updateZones(frameWidth, frameHeight)
+    init(_ screenSize: CGSize) {
+        updateZones(screenSize.width, screenSize.height)
     }
     
     func updateZones(_ screenWidth: CGFloat, _ screenHeight: CGFloat) {
@@ -29,6 +30,7 @@ class ZoneModel {
         }
         
         self.zones = newZones
+        self.activeZoneId = nil
     }
     
     func updateActiveZone(_ point: CGPoint) {
