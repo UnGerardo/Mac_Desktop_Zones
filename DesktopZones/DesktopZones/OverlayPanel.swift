@@ -39,14 +39,10 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
     }
     
     func applyMousePositionViewOffsets(_ point: CGPoint) -> CGPoint {
-        let visibleFrameYOffset = NSScreen.screens[0].visibleFrame.origin.y
-        let visibleFrameHeight = NSScreen.screens[0].visibleFrame.height
-        let frameHeight = NSScreen.screens[0].frame.height
+        let screenHeight = NSScreen.screens[0].frame.height
+        let menuOffset = screenHeight - self.frame.maxY
         
-        let menuOffset = frameHeight - (visibleFrameYOffset + visibleFrameHeight)
-        let visibleFrameXOffset = NSScreen.screens[0].visibleFrame.origin.x
-        
-        let updatedX = point.x - visibleFrameXOffset
+        let updatedX = point.x - self.frame.minX
         let updatedY = point.y - menuOffset
         return CGPoint(x: updatedX, y: updatedY)
     }

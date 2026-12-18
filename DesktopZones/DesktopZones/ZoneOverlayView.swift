@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ZoneOverlayView: View {
-    var zoneModel: ZoneModel
+    let zoneModel: ZoneModel
     var body: some View {
         ZStack {
             ForEach(zoneModel.zones) { zone in

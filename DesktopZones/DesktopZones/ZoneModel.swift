@@ -13,7 +13,7 @@ class ZoneModel {
     
     init() {
         let screenWidth = NSScreen.screens[0].visibleFrame.width
-        let screenWidthFourth: CGFloat = screenWidth / 4.0
+        let screenWidthFourth = screenWidth / 4.0
         let screenHeight = NSScreen.screens[0].visibleFrame.height
         
         var currentStartingLeft: CGFloat = 0
