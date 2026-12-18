@@ -18,8 +18,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let inputMonitor: InputMonitor
     
     override init() {
-        let zoneModel = ZoneModel()
-        let overlay = OverlayPanel(zoneModel)
+        let visibleFrame = NSScreen.screens[0].visibleFrame
+        
+        let zoneModel = ZoneModel(visibleFrame.width, visibleFrame.height)
+        let overlay = OverlayPanel(zoneModel, visibleFrame)
         let inputMonitor = InputMonitor()
         
         self.zoneModel = zoneModel
@@ -30,6 +32,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         inputMonitor.delegate = overlay
         inputMonitor.start()
+    }
+    
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        let visibleFrame = NSScreen.screens[0].visibleFrame
+        
+        zoneModel.updateZones(visibleFrame.width, visibleFrame.height)
+        overlay.setFrame(visibleFrame, display: true)
     }
 }
 

@@ -4,7 +4,7 @@ import SwiftUI
 class OverlayPanel: NSPanel, InputMonitorDelegate {
     let zoneModel: ZoneModel
     
-    init(_ zoneModel: ZoneModel) {
+    init(_ zoneModel: ZoneModel, _ visibleFrame: NSRect) {
         self.zoneModel = zoneModel
         
         super.init(
@@ -21,7 +21,7 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
         self.level = .floating
         // TODO: think about how it will work on multiple monitors
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        self.setFrame(NSScreen.screens[0].visibleFrame, display: true)
+        self.setFrame(visibleFrame, display: true)
         
         self.contentView = NSHostingView(rootView: ZoneOverlayView(zoneModel: zoneModel))
     }
