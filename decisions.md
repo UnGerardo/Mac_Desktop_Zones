@@ -1,3 +1,10 @@
+## ## How to get around a winodows movement and resize animation:
+The animation is a result of the attribute AXEnchancedUserInterface being enable on an entire app. The current workaround is to access the application element, temporarily set the attribute to false, and then revert it after the position and size change.
+Rejected workaround:
+- Waiting for the animation to finish. Have to guess the animation length and app speed
+Tradeoffs:
+- Undocumented workaround: Can be changed or removed without notice
+
 ## Who snaps the selected window?
 InputMonitor asks OverlayPanel for the information of the highlighted zone and uses that info to set the windows new size and position. This keeps all the accessibility code in one place and keeps OverlayPanel to its single task of drawing, as opposed to if OverlayPanel took in the window and set it. Another class could be built to handle all window actions, but it is overkill right now.
 ## Where are accessibility permissions checked?

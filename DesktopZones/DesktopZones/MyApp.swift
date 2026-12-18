@@ -244,9 +244,42 @@ class InputMonitor {
 
         // cases from .overlayActive
         case (.overlayActive(let window, _), .leftMouseUp):
-            // TODO: snap window to zone
-            // TODO: could use mouse position from mouse up, but I'm thinking about going with snapping the window to the highlighted zone which itself is updated in the case (.overlayActive, .mouseDrag)
-            print("Snap to zone")
+            let activeZone = delegate?.getActiveZoneInfo()
+            
+            guard var zonePosition = activeZone?.origin, var zoneSize = activeZone?.size else {
+                print("Zone info was nil during snap")
+                return
+            }
+            
+            guard let positionValue = AXValueCreate(.cgPoint, &zonePosition), let sizeValue = AXValueCreate(.cgSize, &zoneSize) else {
+                print("AXValue wrap for zone info failed")
+                return
+            }
+            
+            // check if the app has AXEnhancedUSerInterface attribute enabled, if so, temporarily disable it to prevent movement and resize animation which could interrupt the movement and resizing
+            var pid: pid_t = 0
+            AXUIElementGetPid(window, &pid)
+            let appElement = AXUIElementCreateApplication(pid)
+            
+            let enhancedUIStr = "AXEnhancedUserInterface" as CFString
+            var wasEnhancedUIEnabled = false
+            
+            var enhancedUIValue: AnyObject?
+            if AXUIElementCopyAttributeValue(appElement, enhancedUIStr, &enhancedUIValue) == .success, let isEnabled = enhancedUIValue as? Bool, isEnabled {
+                wasEnhancedUIEnabled = true
+                AXUIElementSetAttributeValue(appElement, enhancedUIStr, kCFBooleanFalse)
+            }
+            
+            defer {
+                if wasEnhancedUIEnabled {
+                    AXUIElementSetAttributeValue(appElement, enhancedUIStr, kCFBooleanTrue)
+                }
+            }
+            
+            AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, sizeValue)
+            AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, positionValue)
+            AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, sizeValue)
+            
             appState = .readyForWindow
         case (.overlayActive(let window, let mousePosition), .shiftInactive):
             appState = .windowDraggable(window, mousePosition)
