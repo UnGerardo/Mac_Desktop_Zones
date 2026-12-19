@@ -189,15 +189,15 @@ class InputMonitor {
     }
     
     func snapWindowToZone(_ window: AXUIElement) {
-        let activeZone = delegate?.getActiveZoneInfo()
+        let activeZone = delegate?.activeZoneFrame()
         
         guard var zonePosition = activeZone?.origin, var zoneSize = activeZone?.size else {
-            print("Zone info was nil during snap")
+            print("Zone attributes were nil during snap")
             return
         }
         
         guard let positionValue = AXValueCreate(.cgPoint, &zonePosition), let sizeValue = AXValueCreate(.cgSize, &zoneSize) else {
-            print("AXValue wrap for zone info failed")
+            print("AXValue wrap for zone attributes failed")
             return
         }
         

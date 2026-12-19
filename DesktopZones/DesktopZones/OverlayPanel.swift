@@ -45,7 +45,7 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
         return CGPoint(x: self.frame.minX, y: menuOffset)
     }
     
-    func getActiveZoneInfo() -> (origin: CGPoint, size: CGSize)? {
+    func activeZoneFrame() -> CGRect? {
         let activeZone = zoneModel.zones.first { zone in
             zone.id == zoneModel.activeZoneId
         }
@@ -55,15 +55,13 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
             return nil
         }
         
-        var zoneOrigin = zone.frame.origin
-        let zoneSize = zone.frame.size
-        
-        // translate point to coordinates of the entire screen
+        var offsetZoneOrigin = zone.frame.origin
         let panelOrigin = getPanelOriginCG()
-        zoneOrigin.x += panelOrigin.x
-        zoneOrigin.y += panelOrigin.y
+        // translate point to coordinates of the entire screen
+        offsetZoneOrigin.x += panelOrigin.x
+        offsetZoneOrigin.y += panelOrigin.y
         
-        return (zoneOrigin, zoneSize)
+        return CGRect(origin: offsetZoneOrigin, size: zone.frame.size)
     }
     
     func applyMousePositionViewOffsets(_ point: CGPoint) -> CGPoint {
