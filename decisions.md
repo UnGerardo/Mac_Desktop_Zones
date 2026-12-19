@@ -1,5 +1,7 @@
-## ## How to get around a winodows movement and resize animation:
-The animation is a result of the attribute AXEnchancedUserInterface being enable on an entire app. The current workaround is to access the application element, temporarily set the attribute to false, and then revert it after the position and size change.
+## Why set size twice? With position in the middle?
+It is a standard way of moving and resizing a window to a new position to ensure the size is correct. I have not personally seen the issue that the first `size()` call would prevent, but it is a minor addition which could prevent headaches in the future especially when multiple monitors are used. Others have thought it worthy to explicitly note down.
+## How to get around a windows movement and resize animation:
+The animation is a result of the attribute `AXEnhancedUserInterface` being enabled on an entire app. The current workaround is to access the application element, temporarily set the attribute to false, and then revert it after the position and size change.
 Rejected workaround:
 - Waiting for the animation to finish. Have to guess the animation length and app speed
 Tradeoffs:

@@ -49,7 +49,7 @@ class InputMonitor {
     var appState: AppState = .noAction {
         didSet(prevAppState) {
             if prevAppState.caseIdentifier != appState.caseIdentifier {
-                print("Changed app state from \(prevAppState) to \(appState)")
+//                print("Changed app state from \(prevAppState) to \(appState)")
                 if appState.overlayShown {
                     delegate?.didActivateOverlay()
                 }
@@ -203,16 +203,23 @@ class InputMonitor {
         
         // check if the app has AXEnhancedUSerInterface attribute enabled, if so, temporarily disable it to prevent movement and resize animation which could interrupt the movement and resizing
         var pid: pid_t = 0
-        AXUIElementGetPid(window, &pid)
+        let pidGetResult = AXUIElementGetPid(window, &pid)
+        if pidGetResult != .success {
+            print("Process ID retrieval failed: \(pidGetResult) \(pidGetResult.rawValue)")
+            return
+        }
         let appElement = AXUIElementCreateApplication(pid)
         
         let enhancedUIStr = "AXEnhancedUserInterface" as CFString
         var wasEnhancedUIEnabled = false
         
         var enhancedUIValue: AnyObject?
-        if AXUIElementCopyAttributeValue(appElement, enhancedUIStr, &enhancedUIValue) == .success, let isEnabled = enhancedUIValue as? Bool, isEnabled {
+        let enhancedUIGetResult = AXUIElementCopyAttributeValue(appElement, enhancedUIStr, &enhancedUIValue)
+        if enhancedUIGetResult == .success, let isEnabled = enhancedUIValue as? Bool, isEnabled {
             wasEnhancedUIEnabled = true
             AXUIElementSetAttributeValue(appElement, enhancedUIStr, kCFBooleanFalse)
+        } else {
+            print("AXEnhancedUserInterface retrieval failed, ignoring attribute. \(enhancedUIGetResult) \(enhancedUIGetResult.rawValue)")
         }
         
         defer {
@@ -221,9 +228,13 @@ class InputMonitor {
             }
         }
         
-        AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, sizeValue)
-        AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, positionValue)
-        AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, sizeValue)
+        let firstSizeSetResult = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, sizeValue)
+        let positionSetResult = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, positionValue)
+        let secondSizeSetResult = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, sizeValue)
+        
+        if firstSizeSetResult != .success { print("First size set failed: \(firstSizeSetResult) \(firstSizeSetResult.rawValue)") }
+        if positionSetResult != .success { print("Position set failed: \(positionSetResult) \(positionSetResult.rawValue)") }
+        if secondSizeSetResult != .success { print("Second size set failed: \(secondSizeSetResult) \(secondSizeSetResult.rawValue)") }
     }
     
     func updateState(_ userInput: UserInput) {
