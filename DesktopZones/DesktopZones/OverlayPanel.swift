@@ -38,6 +38,13 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
         self.zoneModel.updateActiveZone(applyMousePositionViewOffsets(point))
     }
     
+    func getPanelOriginCG() -> CGPoint {
+        let screenHeight = NSScreen.screens[0].frame.height
+        let menuOffset = screenHeight - self.frame.maxY
+        
+        return CGPoint(x: self.frame.minX, y: menuOffset)
+    }
+    
     func getActiveZoneInfo() -> (origin: CGPoint, size: CGSize)? {
         let activeZone = zoneModel.zones.first { zone in
             zone.id == zoneModel.activeZoneId
@@ -51,23 +58,19 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
         var zoneOrigin = zone.frame.origin
         let zoneSize = zone.frame.size
         
-        let safeScreenStartingX = self.frame.minX
-        zoneOrigin.x += safeScreenStartingX
-        
-        let screenHeight = NSScreen.screens[0].frame.height
-        let menuOffset = screenHeight - self.frame.maxY
-        zoneOrigin.y += menuOffset
+        // translate point to coordinates of the entire screen
+        let panelOrigin = getPanelOriginCG()
+        zoneOrigin.x += panelOrigin.x
+        zoneOrigin.y += panelOrigin.y
         
         return (zoneOrigin, zoneSize)
     }
     
     func applyMousePositionViewOffsets(_ point: CGPoint) -> CGPoint {
-        let screenHeight = NSScreen.screens[0].frame.height
-        let menuOffset = screenHeight - self.frame.maxY
-        let safeScreenStartingX = self.frame.minX
-        
-        let updatedX = point.x - safeScreenStartingX
-        let updatedY = point.y - menuOffset
+        let panelOrigin = getPanelOriginCG()
+        // translate point to coordinates of the panel/visibleFrame/safe screen space
+        let updatedX = point.x - panelOrigin.x
+        let updatedY = point.y - panelOrigin.y
         return CGPoint(x: updatedX, y: updatedY)
     }
 }
