@@ -189,24 +189,23 @@ class InputMonitor {
     }
     
     func snapWindowToZone(_ window: AXUIElement) {
-        let activeZone = delegate?.activeZoneFrame()
-        
-        guard var zonePosition = activeZone?.origin, var zoneSize = activeZone?.size else {
-            print("Zone attributes were nil during snap")
+        guard let activeZone = delegate?.activeZoneFrame() else {
+            print("Selected zone not retrieved during snap")
             return
         }
+        var zoneOrigin = activeZone.origin
+        var zoneSize = activeZone.size
         
-        guard let positionValue = AXValueCreate(.cgPoint, &zonePosition), let sizeValue = AXValueCreate(.cgSize, &zoneSize) else {
+        guard let positionValue = AXValueCreate(.cgPoint, &zoneOrigin), let sizeValue = AXValueCreate(.cgSize, &zoneSize) else {
             print("AXValue wrap for zone attributes failed")
             return
         }
         
-        // check if the app has AXEnhancedUSerInterface attribute enabled, if so, temporarily disable it to prevent movement and resize animation which could interrupt the movement and resizing
+        // check if the app has AXEnhancedUserInterface attribute enabled, if so, temporarily disable it to prevent movement and resize animation which could interrupt the movement and resizing
         var pid: pid_t = 0
         let pidGetResult = AXUIElementGetPid(window, &pid)
         if pidGetResult != .success {
             print("Process ID retrieval failed: \(pidGetResult) \(pidGetResult.rawValue)")
-            return
         }
         let appElement = AXUIElementCreateApplication(pid)
         

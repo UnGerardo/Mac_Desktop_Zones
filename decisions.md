@@ -1,3 +1,5 @@
+## Window snap code still runs if pid retrieval fails:
+Prevents the app from not working at all. Gives some feedback and the code itself is part of a workaround that is not documented.
 ## Why set size twice? With position in the middle?
 It is a standard way of moving and resizing a window to a new position to ensure the size is correct. I have not personally seen the issue that the first `size()` call would prevent, but it is a minor addition which could prevent headaches in the future especially when multiple monitors are used. Others have thought it worthy to explicitly note down.
 ## How to get around a windows movement and resize animation:
