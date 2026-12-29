@@ -5,6 +5,11 @@ import CoreGraphics
 struct Zone: Identifiable {
     let id = UUID()
     let frame: CGRect
+    
+    var top: Double { self.frame.origin.y }
+    var bottom: Double { self.frame.origin.y + self.frame.size.height }
+    var left: Double { self.frame.origin.x }
+    var right: Double { self.frame.origin.x + self.frame.size.width }
 }
 
 @Observable
@@ -19,13 +24,19 @@ class ZoneModel {
     func updateZones(_ screenWidth: CGFloat, _ screenHeight: CGFloat) {
         var newZones: [Zone] = []
         let screenWidthFourth = screenWidth / 4.0
+        let screenHeightHalf = screenHeight / 2.0
         
         var currentX: CGFloat = 0
         for _ in 1...4 {
-            let newZone = Zone(
-                frame: CGRect(x: currentX, y: 0, width: screenWidthFourth, height: screenHeight)
+            let newTopZone = Zone(
+                frame: CGRect(x: currentX, y: 0, width: screenWidthFourth, height: screenHeightHalf)
             )
-            newZones.append(newZone)
+            let newBottomZone = Zone(
+                frame: CGRect(x: currentX, y: screenHeightHalf, width: screenWidthFourth, height: screenHeightHalf)
+            )
+            
+            newZones.append(newTopZone)
+            newZones.append(newBottomZone)
             currentX += screenWidthFourth
         }
         
