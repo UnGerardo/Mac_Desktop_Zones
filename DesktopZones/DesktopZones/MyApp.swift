@@ -46,16 +46,12 @@ class InputMonitor {
     private var eventMonitorToken: Any?
     private let screenElement = AXUIElementCreateSystemWide()
     weak var delegate: InputMonitorDelegate?
-    var appState: AppState = .noAction {
-        didSet(prevAppState) {
-            if prevAppState.caseIdentifier != appState.caseIdentifier {
-//                print("Changed app state from \(prevAppState) to \(appState)")
-                if appState.overlayShown {
-                    delegate?.didActivateOverlay()
-                }
-                if prevAppState.overlayShown {
-                    delegate?.didDeactivateOverlay()
-                }
+    var appState = AppState(windowStatus: .noWindow, shiftDown: false) {
+        didSet {
+            if appState.windowStatus.caseIdentifier == "windowDraggable", appState.shiftDown {
+                delegate?.didActivateOverlay()
+            } else {
+                delegate?.didDeactivateOverlay()
             }
         }
     }
@@ -68,12 +64,12 @@ class InputMonitor {
             switch event.type {
             case .leftMouseDown:
                 if !AXIsProcessTrusted() {
-                    appState = .noAction
+                    appState.windowStatus = .noWindow
                     return
                 }
                 
                 let window: AXUIElement? = getWindowAtMouseDown(event.cgEvent?.location)
-                if let window, let initialPosition = getWindowPosition(window){
+                if let window, let initialPosition = getWindowPosition(window) {
                     updateState(.leftMouseDown(window, initialPosition))
                 } else {
                     print("No window found.")
@@ -86,8 +82,8 @@ class InputMonitor {
                     return
                 }
 
-                let window = appState.window
-                let windowsInitialPosition = appState.windowsInitialPosition
+                let window = appState.windowStatus.window
+                let windowsInitialPosition = appState.windowStatus.initialPosition
                 var windowMoved = false
                 
                 if let window, let windowsInitialPosition {
@@ -98,11 +94,7 @@ class InputMonitor {
                 
                 updateState(.mouseDrag(mousePosition, windowMoved))
             case .flagsChanged:
-                if event.modifierFlags.contains(.shift) {
-                    updateState(.shiftActive)
-                } else {
-                    updateState(.shiftInactive)
-                }
+                appState.shiftDown = event.modifierFlags.contains(.shift)
             default:
                 return
             }
@@ -237,69 +229,30 @@ class InputMonitor {
     }
     
     func updateState(_ userInput: UserInput) {
-        switch (appState, userInput) {
-        // cases from .noAction
-        case (.noAction, .leftMouseDown(let window, let initialPosition)):
-            appState = .windowSelected(window, initialPosition)
-        case (.noAction, .shiftActive):
-            appState = .readyForWindow
-        case (.noAction, _):
+        switch (appState.windowStatus, userInput) {
+        case (.noWindow, .leftMouseDown(let window, let initialPosition)):
+            appState.windowStatus = .windowSelected(window, initialPosition)
+        case (.noWindow, _):
             break
-
-        // cases from .windowSelected
-        case (.windowSelected, .leftMouseUp):
-            appState = .noAction
-        case (.windowSelected(let window, let initialPosition), .shiftActive):
-            appState = .monitoringWindow(window, initialPosition)
+            
         case (.windowSelected(let window, _), .mouseDrag(let mousePosition, let windowMoved)):
             if windowMoved {
-                appState = .windowDraggable(window, mousePosition)
+                delegate?.didMoveMouse(mousePosition)
+                appState.windowStatus = .windowDraggable(window)
             }
+        case (.windowSelected, .leftMouseUp):
+            appState.windowStatus = .noWindow
         case (.windowSelected, _):
             break
-
-        // cases from .readyForWindow
-        case (.readyForWindow, .leftMouseDown(let window, let initialPosition)):
-            appState = .monitoringWindow(window, initialPosition)
-        case (.readyForWindow, .shiftInactive):
-            appState = .noAction
-        case (.readyForWindow, _):
-            break
-
-        // cases from .monitoringWindow
-        case (.monitoringWindow(let window, _), .mouseDrag(let mousePosition, let windowMoved)):
-            if windowMoved {
-                delegate?.didMoveMouse(mousePosition)
-                appState = .overlayActive(window, mousePosition)
+            
+        case (.windowDraggable, .mouseDrag(let mousePosition, _)):
+            delegate?.didMoveMouse(mousePosition)
+        case (.windowDraggable(let window), .leftMouseUp):
+            if appState.shiftDown {
+                snapWindowToZone(window)
             }
-        case (.monitoringWindow, .leftMouseUp):
-            appState = .readyForWindow
-        case (.monitoringWindow(let window, let initialPosition), .shiftInactive):
-            appState = .windowSelected(window, initialPosition)
-        case (.monitoringWindow, _):
-            break
-
-        // cases from .windowDraggable
-        case (.windowDraggable, .leftMouseUp):
-            appState = .noAction
-        case (.windowDraggable(let window, let mousePosition), .shiftActive):
-            appState = .overlayActive(window, mousePosition)
-        case (.windowDraggable(let window, _), .mouseDrag(let mousePosition, _)):
-            delegate?.didMoveMouse(mousePosition)
-            appState = .windowDraggable(window, mousePosition)
+            appState.windowStatus = .noWindow
         case (.windowDraggable, _):
-            break
-
-        // cases from .overlayActive
-        case (.overlayActive(let window, _), .leftMouseUp):
-            snapWindowToZone(window)
-            appState = .readyForWindow
-        case (.overlayActive(let window, let mousePosition), .shiftInactive):
-            appState = .windowDraggable(window, mousePosition)
-        case (.overlayActive(let window, _), .mouseDrag(let mousePosition, _)):
-            delegate?.didMoveMouse(mousePosition)
-            appState = .overlayActive(window, mousePosition)
-        case (.overlayActive, _):
             break
         }
     }
@@ -309,57 +262,45 @@ class InputMonitor {
     }
 }
 
-enum AppState {
-    case noAction
+enum WindowStatus {
+    case noWindow
     case windowSelected(_ window: AXUIElement, _ initialPosition: CGPoint)
-    case readyForWindow
-    case monitoringWindow(_ window: AXUIElement, _ initialPosition: CGPoint)
-    case windowDraggable(_ window: AXUIElement, _ mousePosition: CGPoint)
-    case overlayActive(_ window: AXUIElement, _ mousePosition: CGPoint)
+    case windowDraggable(_ window: AXUIElement)
     
     var caseIdentifier: String {
         switch self {
-        case .noAction: return "noAction"
+        case .noWindow: return "noWindow"
         case .windowSelected: return "windowSelected"
-        case .readyForWindow: return "readyForWindow"
-        case .monitoringWindow: return "monitoringWindow"
         case .windowDraggable: return "windowDraggable"
-        case .overlayActive: return "overlayActive"
-        }
-    }
-    
-    var overlayShown: Bool {
-        switch self {
-        case .overlayActive:
-            return true
-        case .noAction, .windowSelected, .readyForWindow, .monitoringWindow, .windowDraggable:
-            return false
         }
     }
     
     var window: AXUIElement? {
         switch self {
-        case .windowSelected(let window, _), .monitoringWindow(let window, _), .windowDraggable(let window, _), .overlayActive(let window, _):
+        case .windowSelected(let window, _), .windowDraggable(let window):
             return window
-        case .noAction, .readyForWindow:
+        case _:
             return nil
         }
     }
     
-    var windowsInitialPosition: CGPoint? {
+    var initialPosition: CGPoint? {
         switch self {
-        case .windowSelected(_, let initialPosition), .monitoringWindow(_, let initialPosition):
+        case .windowSelected(_, let initialPosition):
             return initialPosition
-        case .noAction, .readyForWindow, .windowDraggable, .overlayActive:
+        case _:
             return nil
         }
     }
+}
+
+struct AppState {
+    var windowStatus: WindowStatus
+    var shiftDown: Bool
 }
 
 enum UserInput {
     case leftMouseDown(_ window: AXUIElement, _ initialPosition: CGPoint)
     case leftMouseUp
     case mouseDrag(_ mousePosition: CGPoint, _ windowMoved: Bool)
-    case shiftActive
-    case shiftInactive
 }
