@@ -14,8 +14,10 @@ struct Zone: Identifiable {
 
 @Observable
 class ZoneModel {
+    var startingZone: Zone?
+    var encompassingZone = CGRect()
     var zones: [Zone] = []
-    var activeZoneId: UUID?
+    var activeZoneIds: [UUID] = []
     
     init(_ screenSize: CGSize) {
         updateZones(screenSize.width, screenSize.height)
@@ -41,18 +43,34 @@ class ZoneModel {
         }
         
         self.zones = newZones
-        self.activeZoneId = nil
+        self.activeZoneIds = []
     }
     
-    func updateActiveZone(_ point: CGPoint) {
-        let containingZoneId = zones.first { zone in
+    func updateActiveZones(_ point: CGPoint, _ OverlayMultiSelect: Bool) {
+        let zoneUnderMouse = zones.first { zone in
             zone.frame.contains(point)
-        }?.id
+        }
+        // originZone is reset to nil in didDeactivateOverlay
+        // update startingZone if cmd is not held and if shift is not held, so when shift is pressed and the overlay shows, startingZone is locked in
+        if !OverlayMultiSelect || startingZone == nil {
+            startingZone = zoneUnderMouse
+        }
         
-        if containingZoneId == activeZoneId {
+        guard let endZone = zoneUnderMouse, let originZone = startingZone else {
+            print("endZone or originZone were nil")
             return
         }
         
-        activeZoneId = containingZoneId
+        let highestY = min(originZone.top, endZone.top)
+        let lowestY = max(originZone.bottom, endZone.bottom)
+        let leftMostX = min(originZone.left, endZone.left)
+        let rightMostX = max(originZone.right, endZone.right)
+        encompassingZone = CGRect(x: leftMostX, y: highestY, width: rightMostX - leftMostX, height: lowestY - highestY)
+        
+        let allSelectedZones = zones.filter { zone in
+            // insetBy() used to shrink contained frame to account for floating point differences
+            encompassingZone.contains(zone.frame.insetBy(dx: 0.5, dy: 0.5))
+        }
+        activeZoneIds = allSelectedZones.map { zone in zone.id }
     }
 }

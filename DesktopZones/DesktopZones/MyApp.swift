@@ -46,7 +46,7 @@ class InputMonitor {
     private var eventMonitorToken: Any?
     private let screenElement = AXUIElementCreateSystemWide()
     weak var delegate: InputMonitorDelegate?
-    var appState = AppState(windowStatus: .noWindow, shiftDown: false) {
+    var appState = AppState(windowStatus: .noWindow, shiftDown: false, cmdDown: false) {
         didSet {
             if appState.windowStatus.caseIdentifier == "windowDraggable", appState.shiftDown {
                 delegate?.didActivateOverlay()
@@ -95,6 +95,7 @@ class InputMonitor {
                 updateState(.mouseDrag(mousePosition, windowMoved))
             case .flagsChanged:
                 appState.shiftDown = event.modifierFlags.contains(.shift)
+                appState.cmdDown = event.modifierFlags.contains(.command)
             default:
                 return
             }
@@ -237,7 +238,7 @@ class InputMonitor {
             
         case (.windowSelected(let window, _), .mouseDrag(let mousePosition, let windowMoved)):
             if windowMoved {
-                delegate?.didMoveMouse(mousePosition)
+                delegate?.didMoveMouse(mousePosition, appState.overlayMultiSelect)
                 appState.windowStatus = .windowDraggable(window)
             }
         case (.windowSelected, .leftMouseUp):
@@ -246,7 +247,7 @@ class InputMonitor {
             break
             
         case (.windowDraggable, .mouseDrag(let mousePosition, _)):
-            delegate?.didMoveMouse(mousePosition)
+            delegate?.didMoveMouse(mousePosition, appState.overlayMultiSelect)
         case (.windowDraggable(let window), .leftMouseUp):
             if appState.shiftDown {
                 snapWindowToZone(window)
@@ -297,6 +298,11 @@ enum WindowStatus {
 struct AppState {
     var windowStatus: WindowStatus
     var shiftDown: Bool
+    var cmdDown: Bool
+    
+    var overlayMultiSelect: Bool {
+        return shiftDown && cmdDown
+    }
 }
 
 enum UserInput {

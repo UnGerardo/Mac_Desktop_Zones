@@ -32,10 +32,11 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
     
     func didDeactivateOverlay() {
         self.orderOut(nil)
+        zoneModel.startingZone = nil
     }
     
-    func didMoveMouse(_ point: CGPoint) {
-        self.zoneModel.updateActiveZone(applyMousePositionViewOffsets(point))
+    func didMoveMouse(_ point: CGPoint, _ OverlayMultiSelect: Bool) {
+        self.zoneModel.updateActiveZones(applyMousePositionViewOffsets(point), OverlayMultiSelect)
     }
     
     func panelOriginCG() -> CGPoint {
@@ -46,22 +47,15 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
     }
     
     func activeZoneFrame() -> CGRect? {
-        let activeZone = zoneModel.zones.first { zone in
-            zone.id == zoneModel.activeZoneId
-        }
+        let activeZone = zoneModel.encompassingZone
         
-        guard let zone = activeZone else {
-            print("Active zone was nil during info request")
-            return nil
-        }
-        
-        var offsetZoneOrigin = zone.frame.origin
+        var offsetZoneOrigin = activeZone.origin
         let panelOrigin = panelOriginCG()
         // translate point to coordinates of the entire screen
         offsetZoneOrigin.x += panelOrigin.x
         offsetZoneOrigin.y += panelOrigin.y
         
-        return CGRect(origin: offsetZoneOrigin, size: zone.frame.size)
+        return CGRect(origin: offsetZoneOrigin, size: activeZone.size)
     }
     
     func applyMousePositionViewOffsets(_ point: CGPoint) -> CGPoint {

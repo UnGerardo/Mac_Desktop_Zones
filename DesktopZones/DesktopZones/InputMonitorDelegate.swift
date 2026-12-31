@@ -3,6 +3,6 @@ import CoreGraphics
 protocol InputMonitorDelegate: AnyObject {
     func didActivateOverlay()
     func didDeactivateOverlay()
-    func didMoveMouse(_ point: CGPoint)
+    func didMoveMouse(_ point: CGPoint, _ OverlayMultiSelect: Bool)
     func activeZoneFrame() -> CGRect?
 }

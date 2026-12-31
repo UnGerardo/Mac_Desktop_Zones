@@ -5,7 +5,7 @@ struct ZoneOverlayView: View {
     var body: some View {
         ZStack {
             ForEach(zoneModel.zones) { zone in
-                let isActive = zoneModel.activeZoneId == zone.id
+                let isActive = zoneModel.activeZoneIds.contains(zone.id)
                 
                 Rectangle()
                     .fill(isActive ? Color.red.opacity(0.45) : Color.red.opacity(0.2))
