@@ -47,11 +47,15 @@ class InputMonitor {
     private let screenElement = AXUIElementCreateSystemWide()
     weak var delegate: InputMonitorDelegate?
     var appState = AppState(windowStatus: .noWindow, shiftDown: false, cmdDown: false) {
-        didSet {
+        didSet(prevAppState) {
             if appState.windowStatus.caseIdentifier == "windowDraggable", appState.shiftDown {
                 delegate?.didActivateOverlay()
             } else {
                 delegate?.didDeactivateOverlay()
+            }
+            
+            if prevAppState.overlayMultiSelect && !appState.overlayMultiSelect {
+                delegate?.didDeactivateOverlayMultiSelect()
             }
         }
     }

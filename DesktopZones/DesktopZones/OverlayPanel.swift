@@ -39,6 +39,14 @@ class OverlayPanel: NSPanel, InputMonitorDelegate {
         self.zoneModel.updateActiveZones(applyMousePositionViewOffsets(point), OverlayMultiSelect)
     }
     
+    func didDeactivateOverlayMultiSelect() {
+        guard let currentZone = self.zoneModel.endingZone else {
+            return
+        }
+        let pointInCurrentZone = currentZone.frame.origin
+        self.zoneModel.updateActiveZones(pointInCurrentZone, false)
+    }
+    
     func panelOriginCG() -> CGPoint {
         let screenHeight = NSScreen.screens[0].frame.height
         let safeTop = screenHeight - self.frame.maxY

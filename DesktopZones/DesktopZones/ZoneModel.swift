@@ -15,6 +15,7 @@ struct Zone: Identifiable {
 @Observable
 class ZoneModel {
     var startingZone: Zone?
+    var endingZone: Zone?
     var encompassingZone = CGRect()
     var zones: [Zone] = []
     var activeZoneIds: [UUID] = []
@@ -50,13 +51,14 @@ class ZoneModel {
         let zoneUnderMouse = zones.first { zone in
             zone.frame.contains(point)
         }
+        endingZone = zoneUnderMouse
         // originZone is reset to nil in didDeactivateOverlay
         // update startingZone if cmd is not held and if shift is not held, so when shift is pressed and the overlay shows, startingZone is locked in
         if !OverlayMultiSelect || startingZone == nil {
-            startingZone = zoneUnderMouse
+            startingZone = endingZone
         }
         
-        guard let endZone = zoneUnderMouse, let originZone = startingZone else {
+        guard let endZone = endingZone, let originZone = startingZone else {
             print("endZone or originZone were nil")
             return
         }
