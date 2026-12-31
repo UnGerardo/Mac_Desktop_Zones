@@ -231,6 +231,13 @@ class InputMonitor {
         if firstSizeSetResult != .success { print("First size set failed: \(firstSizeSetResult) \(firstSizeSetResult.rawValue)") }
         if positionSetResult != .success { print("Position set failed: \(positionSetResult) \(positionSetResult.rawValue)") }
         if secondSizeSetResult != .success { print("Second size set failed: \(secondSizeSetResult) \(secondSizeSetResult.rawValue)") }
+        
+        // bring window to the front
+        AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
+        AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        if let app = NSRunningApplication(processIdentifier: pid) {
+            app.activate()
+        }
     }
     
     func updateState(_ userInput: UserInput) {
